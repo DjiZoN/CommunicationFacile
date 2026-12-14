@@ -1,0 +1,8 @@
+# SECRET : ne jamais publier la cle de signature ni son mot de passe
+*.keystore
+cle-motdepasse.txt
+
+build/
+outils-android/
+*.apk
+*.idsig

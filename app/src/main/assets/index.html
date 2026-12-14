@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Communication Facile</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="barre">
+    <div id="phrase" aria-live="polite" aria-label="Ma phrase"></div>
+    <button id="effacer" class="outil" aria-label="Effacer le dernier"><span>⌫</span>Effacer</button>
+    <button id="vider" class="outil" aria-label="Tout effacer"><span>🗑️</span>Vider</button>
+    <button id="parler"><span>🔊</span>Parler</button>
+  </header>
+  <nav id="cote">
+    <div id="cats"></div>
+    <div id="bas-cote">
+      <button id="creer">➕ Créer</button>
+      <button id="parents"><i></i><b>🔒 Parents</b></button>
+    </div>
+  </nav>
+  <main id="centre">
+    <div id="bandeau" hidden></div>
+    <div id="grille"></div>
+  </main>
+</div>
+
+<section id="createur" class="ecran" hidden role="dialog" aria-label="Créer un pictogramme">
+  <div class="tete-ecran"><h1 id="titre-createur">Créer un pictogramme</h1><button data-fermer>✕ Fermer</button></div>
+  <div class="deux">
+    <div class="apercu">
+      <div id="apercu-image"></div>
+      <p id="aide-rond">Touche l'image pour placer un rond. Glisse-le pour le déplacer.</p>
+    </div>
+    <div id="options"></div>
+  </div>
+  <div class="pied">
+    <label>Ce que la tablette dit<input id="texte" type="text" maxlength="90" autocomplete="off" placeholder="J'ai mal au ventre"></label>
+    <label>Catégorie<select id="choix-cat"></select></label>
+    <button id="essayer">🔊 Écouter</button>
+    <button id="supprimer" class="danger" hidden>Supprimer</button>
+    <button id="enregistrer" class="principal">Enregistrer</button>
+    <p id="erreur" role="alert"></p>
+  </div>
+</section>
+
+<section id="montrer" class="ecran" hidden role="dialog" aria-label="Montrer où j'ai mal">
+  <div class="tete-ecran"><h1>Où as-tu mal ?</h1><button data-fermer>✕ Fermer</button></div>
+  <div class="deux montrer">
+    <div id="corps-image"></div>
+    <div class="cote-montrer">
+      <div id="niveaux"></div>
+      <button id="tourner">🔄 Voir le dos</button>
+      <p id="resultat" aria-live="polite"></p>
+      <button id="ajouter-mal" class="principal">Mettre dans ma phrase</button>
+    </div>
+  </div>
+</section>
+
+<section id="reglages" class="ecran" hidden role="dialog" aria-label="Section Parents">
+  <div class="tete-ecran"><h1>Parents</h1><button data-fermer>✕ Fermer</button></div>
+  <div id="corps-reglages"></div>
+</section>
+
+<input id="fichier" type="file" accept="image/*" hidden>
+<script src="perso.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

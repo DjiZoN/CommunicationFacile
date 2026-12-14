@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Communication Facile</string>
+    <string name="depot_github" translatable="false">DjiZoN/CommunicationFacile</string>
+    <color name="fond_icone">#1D5F9E</color>
+    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFE4EEF5</item>
+        <item name="android:statusBarColor">#FF1D5F9E</item>
+    </style>
+</resources>
