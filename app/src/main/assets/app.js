@@ -6,7 +6,7 @@ const CLE = 'communication-facile';
 const DEFAUT = {
   look: { peau: PEAUX[1], coif: 'court', coul: CHEVEUX_COULEURS[1], chandail: CHANDAILS[0], acc: 'rien' },
   fille: false, voix: '', vitesse: 0.9, ton: 1, taille: 150,
-  parlerTouche: true, ajouter: true, caches: [], catsCachees: [], creations: [],
+  direTouche: false, ajouter: true, caches: [], catsCachees: [], creations: [],
 };
 let etat = charger();
 function charger() {
@@ -114,7 +114,7 @@ $('grille').addEventListener('click', e => {
     sauver(); return afficherGrille();
   }
   if (p.action === 'montrer') return ouvrirMontrer();
-  if (etat.parlerTouche) Voix.parler(accorder(p.dire));
+  if (etat.direTouche || !etat.ajouter) Voix.parler(accorder(p.dire));
   if (etat.ajouter) { phrase.push(p); afficherPhrase(); }
   b.classList.add('dit'); setTimeout(() => b.classList.remove('dit'), 500);
 });
@@ -266,9 +266,9 @@ function afficherMontrer() {
 $('corps-image').addEventListener('pointerdown', e => {
   const q = pointDans($('corps-image'), e), ou = partieDuCorps(q.x, q.y, { pose: 'bas', dos: M.dos });
   if (!ou) return;
-  M.rond = q; M.ou = ou; afficherMontrer(); Voix.parler(texteMal());
+  M.rond = q; M.ou = ou; afficherMontrer(); if (etat.direTouche) Voix.parler(texteMal());
 });
-$('niveaux').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; M.niveau = +b.dataset.n; afficherMontrer(); if (M.ou) Voix.parler(texteMal()); });
+$('niveaux').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; M.niveau = +b.dataset.n; afficherMontrer(); if (M.ou && etat.direTouche) Voix.parler(texteMal()); });
 $('tourner').onclick = () => { M.dos = !M.dos; M.rond = null; M.ou = ''; afficherMontrer(); };
 $('ajouter-mal').onclick = () => { phrase.push(Object.assign({ id: 'mal', nom: texteMal(), dire: texteMal() }, persoMal())); $('montrer').hidden = true; afficherPhrase(); };
 
@@ -289,7 +289,7 @@ function afficherReglages() {
       <label class="ligne"><span>Vitesse</span><input type="range" data-reg="vitesse" min="0.5" max="1.4" step="0.1" value="${etat.vitesse}"></label>
       <label class="ligne"><span>Ton</span><input type="range" data-reg="ton" min="0.6" max="1.6" step="0.1" value="${etat.ton}"></label>
       <button data-faire="essai">🔊 Essayer la voix</button></div>
-    <div class="bloc"><h2>Quand on touche un pictogramme</h2>${caseA('parlerTouche', 'La tablette le dit tout de suite')}${caseA('ajouter', "Il s'ajoute à la phrase en haut")}</div>
+    <div class="bloc"><h2>Quand on touche un pictogramme</h2>${caseA('direTouche', 'La tablette le dit tout de suite')}${caseA('ajouter', "Il s'ajoute à la phrase en haut")}</div>
     <div class="bloc"><h2>Grosseur des images</h2><div class="rangee">${[[115, 'Petites'], [150, 'Moyennes'], [210, 'Grosses'], [290, 'Très grosses']].map(([v, n]) => `<button class="choix" data-taille="${v}" aria-pressed="${etat.taille === v}">${n}</button>`).join('')}</div></div>
     <div class="bloc"><h2>La personne qui parle</h2><p>Le personnage des pictogrammes peut lui ressembler.</p>
       <div class="rangee"><small>La voix dit</small><button class="choix" data-fille="0" aria-pressed="${!etat.fille}">« Je suis content »</button><button class="choix" data-fille="1" aria-pressed="${etat.fille}">« Je suis contente »</button></div>
