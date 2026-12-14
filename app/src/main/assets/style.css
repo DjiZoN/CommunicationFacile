@@ -90,7 +90,11 @@ input[type=text], select { min-height:48px; border:2px solid #8BA0AD; border-rad
 .ligne input[type=checkbox], .cats-liste input { width:28px; height:28px; accent-color:var(--bleu); flex:none; }
 .cats-liste { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); }
 .cats-liste label { display:flex; gap:10px; align-items:center; min-height:48px; font-weight:500; }
-.alerte { background:#FFF2CF; border:2px solid #E5C25F; }
+#aide-voix { position:fixed; inset:0; z-index:9; background:rgba(22,48,63,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+#aide-voix .bloc { max-width:560px; padding:22px; border:3px solid #E5C25F; }
+#aide-voix h2 { font-size:23px; }
+#aide-voix p { font-weight:500; margin:0 0 14px; }
+#aide-voix small { font-weight:400; color:var(--doux); width:auto; }
 
 @media (max-width:760px) {
   #app { grid-template:96px minmax(0,1fr) / 112px minmax(0,1fr); }

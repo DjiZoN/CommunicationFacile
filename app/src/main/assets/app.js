@@ -20,6 +20,7 @@ function sauver() {
 }
 
 /* ---------- Voix ---------- */
+let attenteVoix;
 const Voix = {
   android: window.VoixAndroid || null,
   regler() { if (this.android) this.android.regler(etat.voix, etat.vitesse, etat.ton); },
@@ -27,10 +28,13 @@ const Voix = {
     if (this.android) return JSON.parse(this.android.lister());
     return window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang)).map(v => ({ nom: v.name, langue: v.lang.replace('_', '-') })) : [];
   },
-  etat() { return this.android ? this.android.etat() : 'ok'; },
   parler(texte) {
     if (!texte) return;
-    if (this.android) return this.android.parler(texte);
+    if (this.android) {
+      clearTimeout(attenteVoix);
+      attenteVoix = setTimeout(() => voixProbleme('muette', 0), 6000);
+      return this.android.parler(texte);
+    }
     if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texte), voix = speechSynthesis.getVoices();
@@ -41,6 +45,32 @@ const Voix = {
 };
 /* Appelé par Android quand la voix est prête (ou absente). */
 window.voixPrete = () => { Voix.regler(); if (!$('reglages').hidden) afficherReglages(); };
+
+/* Appelés par Android : la voix commence à parler, ou ne marche pas. */
+window.voixDebut = () => { clearTimeout(attenteVoix); $('aide-voix').hidden = true; };
+const PROBLEMES = {
+  volume: ['Le volume est à zéro', 'Monte le volume de la tablette.', 'monter', '🔊 Monter le volume'],
+  aucun: ["La tablette n'a pas de voix", 'Installe « Services vocaux de Google », puis reviens ici.', 'moteur', 'Installer la voix'],
+  manque: ["La voix française n'est pas installée", 'Dans la page qui va s\'ouvrir, touche la roue ⚙️, puis « Installer les données vocales », et choisis Français.', 'reglages', 'Ouvrir les réglages de la voix'],
+  muette: ["La voix n'a pas parlé", 'Dans la page qui va s\'ouvrir, choisis le moteur de Google et la langue Français, puis touche « Écouter un exemple ».', 'reglages', 'Ouvrir les réglages de la voix'],
+};
+window.voixProbleme = (cause, code) => {
+  clearTimeout(attenteVoix);
+  const [titre, quoi, action, bouton] = PROBLEMES[cause] || PROBLEMES.muette;
+  $('aide-voix').innerHTML = `<div class="bloc"><h2>🔇 ${titre}</h2><p>${quoi}</p><div class="rangee"><button class="principal" data-aide="${action}">${bouton}</button><button data-aide="fermer">Fermer</button></div><small>${echapper(diagnosticVoix())}${code ? ', code ' + code : ''}</small></div>`;
+  $('aide-voix').hidden = false;
+};
+function diagnosticVoix() {
+  const d = JSON.parse(Voix.android.diagnostic());
+  return `Son : ${d.volume} %, ${d.bluetooth ? 'sort par Bluetooth (' + d.bluetooth + ')' : 'sort par la tablette'}. Voix : ${{ ok: 'prête', manque: 'pas de français', aucun: 'aucun moteur', attente: 'en démarrage' }[d.etat] || d.etat} (${d.moteur || 'aucun'})`;
+}
+$('aide-voix').addEventListener('click', e => {
+  const a = e.target.dataset.aide; if (!a) return;
+  $('aide-voix').hidden = true;
+  if (a === 'monter') Voix.android.monterVolume();
+  if (a === 'moteur') Voix.android.installerMoteur();
+  if (a === 'reglages') Voix.android.reglagesVoix();
+});
 
 const ACCORD = /\{([^/}]+)\/([^}]+)\}/g;
 const accorder = t => t.replace(ACCORD, (_, m, f) => etat.fille ? f : m);
@@ -281,14 +311,13 @@ function afficherReglages() {
   const caseA = (cle, nom) => `<label class="ligne"><input type="checkbox" data-case="${cle}" ${etat[cle] ? 'checked' : ''}>${nom}</label>`;
   const pos = $('corps-reglages').scrollTop;
   $('corps-reglages').innerHTML =
-    (Voix.etat() === 'manque' ? '<div class="bloc alerte"><h2>La voix française manque</h2><p>Installe la voix française de la tablette, puis reviens ici.</p><button data-faire="installer" class="principal">Installer la voix</button></div>' : '') +
     (Maj.android ? `<div class="bloc" id="bloc-maj">${blocMaj()}</div>` : '') + `
     <div class="bloc"><h2>Pictogrammes</h2><p>Cacher ceux qui ne servent pas, et modifier ou supprimer tes créations.</p><button data-faire="modifier" class="principal">Modifier les pictogrammes</button></div>
     <div class="bloc"><h2>Voix</h2>
       <label class="ligne"><span>Voix</span><select data-reg="voix"><option value="">Automatique</option>${options}</select></label>
       <label class="ligne"><span>Vitesse</span><input type="range" data-reg="vitesse" min="0.5" max="1.4" step="0.1" value="${etat.vitesse}"></label>
       <label class="ligne"><span>Ton</span><input type="range" data-reg="ton" min="0.6" max="1.6" step="0.1" value="${etat.ton}"></label>
-      <button data-faire="essai">🔊 Essayer la voix</button></div>
+      <button data-faire="essai">🔊 Essayer la voix</button>${Voix.android ? ` <button data-faire="reglages-voix">Réglages de la voix</button><p style="margin:10px 0 0">${echapper(diagnosticVoix())}</p>` : ''}</div>
     <div class="bloc"><h2>Quand on touche un pictogramme</h2>${caseA('direTouche', 'La tablette le dit tout de suite')}${caseA('ajouter', "Il s'ajoute à la phrase en haut")}</div>
     <div class="bloc"><h2>Grosseur des images</h2><div class="rangee">${[[115, 'Petites'], [150, 'Moyennes'], [210, 'Grosses'], [290, 'Très grosses']].map(([v, n]) => `<button class="choix" data-taille="${v}" aria-pressed="${etat.taille === v}">${n}</button>`).join('')}</div></div>
     <div class="bloc"><h2>La personne qui parle</h2><p>Le personnage des pictogrammes peut lui ressembler.</p>
@@ -302,7 +331,7 @@ function afficherReglages() {
 $('corps-reglages').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.faire === 'installer') return Voix.android.installer();
+  if (d.faire === 'reglages-voix') return Voix.android.reglagesVoix();
   if (d.faire === 'maj-installer') return Maj.android.installer();
   if (d.faire === 'maj-verifier') { window.majEtat({ etat: 'cherche' }); return Maj.android.verifier(); }
   if (d.faire === 'essai') return Voix.parler('Bonjour ! Je veux de l\'eau, s\'il te plaît.');
@@ -327,6 +356,7 @@ $('corps-reglages').addEventListener('change', e => {
 /* ---------- Fermer / bouton retour d'Android ---------- */
 document.querySelectorAll('[data-fermer]').forEach(b => { b.onclick = () => { b.closest('.ecran').hidden = true; }; });
 window.retour = () => {
+  if (!$('aide-voix').hidden) { $('aide-voix').hidden = true; return; }
   const ouvert = document.querySelector('.ecran:not([hidden])');
   if (ouvert) ouvert.hidden = true; else if (modeModifier) { modeModifier = false; afficherGrille(); }
 };

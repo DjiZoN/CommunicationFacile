@@ -6,9 +6,6 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
-import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -16,21 +13,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.util.Locale;
-import java.util.Set;
-
 /** Affiche l'application (dossier assets) et la relie à la voix de la tablette. */
 public class MainActivity extends Activity {
     private static final int CHOISIR_PHOTO = 1;
     private WebView web;
     private ValueCallback<Uri[]> photoDemandee;
-    private TextToSpeech tts;
+    private Parole parole;
     private Installateur installateur;
-    private volatile String etatVoix = "attente";
-    private volatile Locale langue = Locale.CANADA_FRENCH;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -63,7 +52,10 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.addJavascriptInterface(new Pont(), "VoixAndroid");
+        parole = new Parole(this, js -> {
+            if (!isDestroyed()) web.evaluateJavascript(js, null);
+        });
+        web.addJavascriptInterface(parole, "VoixAndroid");
         installateur = new Installateur(this, json -> runOnUiThread(() -> {
             if (!isDestroyed()) web.evaluateJavascript("window.majEtat && majEtat(" + json + ")", null);
         }));
@@ -71,86 +63,10 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
-    /** La voix est rechargée au retour, au cas où le parent vient d'installer le français. */
     @Override
     protected void onStart() {
         super.onStart();
-        if (tts == null || "manque".equals(etatVoix)) demarrerVoix();
-    }
-
-    private void demarrerVoix() {
-        if (tts != null) tts.shutdown();
-        etatVoix = "attente";
-        tts = new TextToSpeech(getApplicationContext(), resultat -> runOnUiThread(() -> {
-            etatVoix = "manque";
-            if (resultat == TextToSpeech.SUCCESS && tts != null) {
-                for (Locale l : new Locale[]{Locale.CANADA_FRENCH, Locale.FRANCE, Locale.FRENCH}) {
-                    if (tts.setLanguage(l) >= TextToSpeech.LANG_AVAILABLE) {
-                        langue = l;
-                        etatVoix = "ok";
-                        break;
-                    }
-                }
-            }
-            web.evaluateJavascript("window.voixPrete && voixPrete()", null);
-        }));
-    }
-
-    private class Pont {
-        @JavascriptInterface
-        public String etat() { return etatVoix; }
-
-        @JavascriptInterface
-        public void parler(String texte) {
-            if (tts != null) tts.speak(texte, TextToSpeech.QUEUE_FLUSH, null, "picto");
-        }
-
-        @JavascriptInterface
-        public void regler(String nom, float vitesse, float ton) {
-            if (!"ok".equals(etatVoix)) return;
-            tts.setSpeechRate(vitesse);
-            tts.setPitch(ton);
-            tts.setLanguage(langue);
-            for (Voice v : voix()) if (v.getName().equals(nom)) tts.setVoice(v);
-        }
-
-        /** Voix françaises déjà installées, donc utilisables sans Internet. */
-        @JavascriptInterface
-        public String lister() {
-            JSONArray liste = new JSONArray();
-            try {
-                for (Voice v : voix()) {
-                    Set<String> options = v.getFeatures();
-                    boolean absente = options != null && options.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
-                    if (!"fr".equals(v.getLocale().getLanguage()) && !"fra".equals(v.getLocale().getLanguage())) continue;
-                    if (v.isNetworkConnectionRequired() || absente) continue;
-                    String pays = v.getLocale().getCountry();
-                    if ("CAN".equals(pays)) pays = "CA";
-                    if ("FRA".equals(pays)) pays = "FR";
-                    liste.put(new JSONObject().put("nom", v.getName()).put("langue", "fr-" + pays));
-                }
-            } catch (org.json.JSONException e) {
-                return "[]";
-            }
-            return liste.toString();
-        }
-
-        @JavascriptInterface
-        public void installer() {
-            runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
-                } catch (ActivityNotFoundException e) {
-                    startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
-                }
-            });
-        }
-
-        private Set<Voice> voix() {
-            Set<Voice> v = null;
-            try { if (tts != null) v = tts.getVoices(); } catch (RuntimeException e) { /* certains moteurs plantent ici */ }
-            return v == null ? java.util.Collections.<Voice>emptySet() : v;
-        }
+        parole.demarrerAuBesoin();
     }
 
     @Override
@@ -168,8 +84,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (tts != null) tts.shutdown();
-        tts = null;
+        parole.fermer();
         installateur.fermer();
         web.destroy();
         super.onDestroy();
